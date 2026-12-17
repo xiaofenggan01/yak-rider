@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>牦牛骑电瓶车</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --ink: #f6f2ea;
+    --ink-dim: rgba(246, 242, 234, .68);
+    --panel: rgba(24, 22, 20, .56);
+    --line: rgba(255, 255, 255, .14);
+    --accent: #f2b45a;
+    --accent-ink: #2a1c08;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden; background: #b9cfe2;
+    font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Source Han Sans SC", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  canvas { display: block; touch-action: none; outline: none; }
+  #boot {
+    position: fixed; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center;
+    color: #2c2620; font-size: 15px; letter-spacing: .08em; background: #b9cfe2; transition: opacity .6s ease;
+  }
+  #boot.done { opacity: 0; pointer-events: none; }
+  #title {
+    position: fixed; left: max(20px, env(safe-area-inset-left)); top: max(18px, env(safe-area-inset-top));
+    color: var(--ink); text-shadow: 0 1px 10px rgba(0, 0, 0, .45); pointer-events: none; user-select: none;
+  }
+  #title b { display: block; font-size: 19px; font-weight: 600; letter-spacing: .12em; }
+  #title span { display: block; margin-top: 4px; font-size: 12px; letter-spacing: .2em; color: var(--ink-dim); }
+  #dock {
+    position: fixed; left: 0; right: 0; bottom: max(16px, env(safe-area-inset-bottom));
+    display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 0 12px; pointer-events: none;
+  }
+  #hint { font-size: 12px; letter-spacing: .1em; color: var(--ink); text-shadow: 0 1px 8px rgba(0, 0, 0, .6); user-select: none; text-align: center; }
+  #hint .touch { display: none; }
+  @media (pointer: coarse) { #hint .mouse { display: none; } #hint .touch { display: inline; } }
+  #bar {
+    pointer-events: auto; user-select: none; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 14px;
+    max-width: 100%; padding: 9px 14px; border-radius: 18px; border: 1px solid var(--line);
+    background: var(--panel); backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2);
+    box-shadow: 0 10px 34px rgba(0, 0, 0, .28); color: var(--ink);
+  }
+  .grp { display: flex; align-items: center; gap: 4px; }
+  .grp + .grp { padding-left: 14px; border-left: 1px solid var(--line); }
+  .lab { font-size: 12px; letter-spacing: .14em; color: var(--ink-dim); margin-right: 4px; }
+  button {
+    appearance: none; border: 1px solid transparent; background: transparent; color: var(--ink); cursor: pointer;
+    height: 30px; padding: 0 11px; border-radius: 15px; font: inherit; font-size: 13px; letter-spacing: .08em;
+    transition: background .18s ease, color .18s ease, border-color .18s ease;
+  }
+  button:hover { background: rgba(255, 255, 255, .12); }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button.on { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  #speedVal { min-width: 74px; text-align: right; font-size: 13px; font-variant-numeric: tabular-nums; letter-spacing: .04em; }
+  input[type=range] { appearance: none; -webkit-appearance: none; width: 120px; height: 30px; background: transparent; cursor: pointer; margin: 0; }
+  input[type=range]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .28); }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -6px; border-radius: 50%; background: var(--accent); border: 0; }
+  input[type=range]::-moz-range-track { height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .28); }
+  input[type=range]::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: var(--accent); border: 0; }
+  input[type=range]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+  @media (max-width: 640px) {
+    #bar { gap: 6px 8px; padding: 8px 10px; border-radius: 16px; }
+    .grp + .grp { padding-left: 0; border-left: 0; }
+    button { height: 28px; padding: 0 9px; font-size: 12px; }
+    input[type=range] { width: 96px; }
+    #title b { font-size: 16px; }
+  }
+</style>
+</head>
+<body>
+<div id="boot">正在准备场景…</div>
+<div id="title"><b>牦牛骑电瓶车</b><span>程序化三维场景</span></div>
+<div id="dock">
+  <div id="hint">
+    <span class="mouse">拖动旋转 · 滚轮缩放 · 右键平移 · ↑ ↓ 调速 · 空格暂停 · 1 到 5 切视角</span>
+    <span class="touch">单指旋转 · 双指缩放与平移</span>
+  </div>
+  <div id="bar">
+    <div class="grp">
+      <span class="lab">速度</span>
+      <input id="speed" type="range" min="0" max="8" step="0.5" value="4.5" aria-label="行驶速度">
+      <span id="speedVal">16 公里/时</span>
+    </div>
+    <div class="grp" id="views">
+      <span class="lab">视角</span>
+      <button type="button" data-view="side">侧视</button>
+      <button type="button" data-view="front">前方</button>
+      <button type="button" data-view="back">后方</button>
+      <button type="button" data-view="top">俯视</button>
+      <button type="button" data-view="close">特写</button>
+    </div>
+    <div class="grp" id="modes">
+      <span class="lab">天色</span>
+      <button type="button" data-mode="day" class="on">白天</button>
+      <button type="button" data-mode="dusk">黄昏</button>
+    </div>
+    <div class="grp">
+      <button type="button" id="pause">暂停</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// 场景代码：主体（牦牛 + 电瓶车 + 骑姿动画）、环境（天空、地面、景物、灯光）、主程序（渲染器、相机、交互、界面）
+function bootScene() {
+/*__HERO__*/
+
+/*__ENV__*/
+
+  const $ = (s) => document.querySelector(s);
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const boot = $('#boot');
+
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  } catch (err) {
+    boot.textContent = '当前浏览器无法启用 WebGL，场景不能显示。';
+    throw err;
+  }
+  const adaptOn = !/noadapt/.test(location.hash);
+  let pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+  renderer.setPixelRatio(pixelRatio);
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.0;
+  document.body.prepend(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.1, 4000);
+  const controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.07;
+  controls.rotateSpeed = 0.8;
+  controls.zoomSpeed = 0.9;
+  controls.panSpeed = 0.7;
+  controls.minDistance = 2.0;
+  controls.maxDistance = 40;
+  controls.maxPolarAngle = Math.PI * 0.492;
+
+  const hero = createHero(THREE);
+  scene.add(hero.group);
+  const env = createEnvironment(THREE, renderer, scene);
+  scene.add(env.group);
+
+  // 相机机位
+  const A = hero.anchors || {};
+  const head = A.head || new THREE.Vector3(0.55, 2.2, 0);
+  const VIEWS = {
+    home: { p: [3.8, 2.1, 9.2], t: [0, 1.2, 0] },
+    side: { p: [0, 1.5, 8.4], t: [0, 1.25, 0] },
+    front: { p: [6.4, 2.0, 3.2], t: [0, 1.25, 0] },
+    back: { p: [-6.2, 2.3, 3.4], t: [0, 1.25, 0] },
+    top: { p: [0, 10.5, 3.2], t: [0, 1, 0] },
+    close: { p: [head.x + 2.1, head.y + 0.35, head.z + 2.3], t: [head.x, head.y - 0.1, head.z] },
+  };
+  camera.position.fromArray(VIEWS.home.p);
+  controls.target.fromArray(VIEWS.home.t);
+  controls.update();
+
+  let tween = null;
+  const markActive = (attr, value) => {
+    document.querySelectorAll(`button[${attr}]`).forEach((b) => b.classList.toggle('on', b.getAttribute(attr) === value));
+  };
+  function goView(name, instant) {
+    const v = VIEWS[name];
+    if (!v) return;
+    if (instant) {
+      camera.position.fromArray(v.p);
+      controls.target.fromArray(v.t);
+      tween = null;
+    } else {
+      tween = {
+        t: 0, dur: 1.1,
+        p0: camera.position.clone(), t0: controls.target.clone(),
+        p1: new THREE.Vector3().fromArray(v.p), t1: new THREE.Vector3().fromArray(v.t),
+      };
+    }
+    markActive('data-view', name === 'home' ? '' : name);
+  }
+  // 视点限位只在用户拖拽或滚轮期间及其后一小段时间生效，避免改写机位预设与调试接口设定的目标点
+  let clampUntil = 0;
+  const clampTarget = () => {
+    const t = controls.target;
+    t.x = clamp(t.x, -3, 3);
+    t.y = clamp(t.y, 0.3, 3.2);
+    t.z = clamp(t.z, -3, 3);
+  };
+  controls.addEventListener('start', () => { tween = null; markActive('data-view', ''); clampUntil = Infinity; });
+  controls.addEventListener('end', () => { clampUntil = performance.now() + 800; });
+  controls.addEventListener('change', () => { if (performance.now() < clampUntil) clampTarget(); });
+
+  // 行驶状态
+  const sim = { time: 0, speed: 4.5, distance: 0, crank: undefined };
+  let targetSpeed = sim.speed;
+  let paused = false;
+  let mode = 'day';
+  let frozen = null;
+  let quality = 'high';
+
+  const speedEl = $('#speed');
+  const speedVal = $('#speedVal');
+  const pauseEl = $('#pause');
+  function setTargetSpeed(v) {
+    targetSpeed = clamp(Math.round(v * 2) / 2, 0, 8);
+    speedEl.value = String(targetSpeed);
+    speedVal.textContent = Math.round(targetSpeed * 3.6) + ' 公里/时';
+  }
+  function setPaused(p) {
+    paused = p;
+    pauseEl.textContent = paused ? '继续' : '暂停';
+    pauseEl.classList.toggle('on', paused);
+  }
+  function setMode(name) {
+    if (!env.modes || !env.modes.includes(name)) return;
+    mode = name;
+    if (env.setMode) env.setMode(name);
+    if (hero.setMode) hero.setMode(name);
+    markActive('data-mode', name);
+  }
+
+  speedEl.addEventListener('input', () => setTargetSpeed(Number(speedEl.value)));
+  pauseEl.addEventListener('click', () => setPaused(!paused));
+  document.querySelectorAll('button[data-view]').forEach((b) => b.addEventListener('click', () => goView(b.dataset.view)));
+  document.querySelectorAll('button[data-mode]').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
+  addEventListener('keydown', (e) => {
+    if (e.target instanceof HTMLInputElement && e.code !== 'Space') return;
+    if (e.code === 'ArrowUp' || e.code === 'ArrowRight' || e.code === 'KeyW') { setTargetSpeed(targetSpeed + 0.5); e.preventDefault(); }
+    else if (e.code === 'ArrowDown' || e.code === 'ArrowLeft' || e.code === 'KeyS') { setTargetSpeed(targetSpeed - 0.5); e.preventDefault(); }
+    else if (e.code === 'Space') { setPaused(!paused); e.preventDefault(); }
+    else if (/^Digit[1-5]$/.test(e.code)) goView(['side', 'front', 'back', 'top', 'close'][Number(e.code.slice(5)) - 1]);
+  });
+
+  addEventListener('resize', () => {
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight);
+  });
+
+  const clock = new THREE.Clock();
+  const ease = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
+  let acc = 0, frames = 0, first = true;
+
+  function frame() {
+    requestAnimationFrame(frame);
+    const real = Math.min(clock.getDelta(), 0.05);
+    const dt = paused ? 0 : real;
+
+    if (frozen === null) {
+      const d = targetSpeed - sim.speed;
+      sim.speed += Math.sign(d) * Math.min(Math.abs(d), 1.8 * dt);
+      sim.time += dt;
+      sim.distance += sim.speed * dt;
+      sim.crank = undefined;
+    } else {
+      sim.crank = frozen * Math.PI * 2;
+      sim.time = frozen * 1.2;
+      sim.distance = frozen * 1.2 * sim.speed;
+    }
+    hero.update(dt, sim);
+    env.update(dt, sim);
+
+    if (tween) {
+      tween.t += real / tween.dur;
+      const k = ease(Math.min(tween.t, 1));
+      camera.position.lerpVectors(tween.p0, tween.p1, k);
+      controls.target.lerpVectors(tween.t0, tween.t1, k);
+      if (tween.t >= 1) tween = null;
+    }
+    controls.update();
+    renderer.render(scene, camera);
+
+    if (first) { first = false; boot.classList.add('done'); setTimeout(() => boot.remove(), 700); }
+
+    // 帧率过低时先降像素比，再降环境细节
+    if (adaptOn && real > 0) {
+      acc += real; frames++;
+      if (frames >= 90) {
+        const avg = acc / frames;
+        acc = 0; frames = 0;
+        if (avg > 1 / 34 && pixelRatio > 1) {
+          pixelRatio = Math.max(1, pixelRatio - 0.25);
+          renderer.setPixelRatio(pixelRatio);
+        } else if (avg > 1 / 22 && quality === 'high' && env.setQuality) {
+          quality = 'low';
+          env.setQuality('low');
+        }
+      }
+    }
+  }
+  frame();
+
+  // 截图与调试接口
+  window.__dbg = {
+    view(px, py, pz, tx, ty, tz, fov) {
+      tween = null;
+      camera.position.set(px, py, pz);
+      controls.target.set(tx, ty, tz);
+      if (fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
+      controls.update();
+    },
+    freeze(p) { frozen = p; },
+    setSpeed(v) { sim.speed = v; setTargetSpeed(v); },
+    setMode,
+    goView,
+    setPaused,
+    hero, env, scene, camera, controls, renderer, sim,
+  };
+  window.__ready = true;
+}
+</script>
+<script>
+/*__LIB__*/
+</script>
+<script>bootScene();</script>
+</body>
+</html>
